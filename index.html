@@ -199,6 +199,15 @@
   .btn-logout:hover{color:var(--bad);border-color:var(--bad)}
   .preauth .menu-wrap{display:none}
   .preauth .brand-btn{pointer-events:none}
+  /* ===== Sub-tab keuangan ===== */
+  .fin-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-bottom:18px;border-bottom:1px solid var(--line)}
+  .fin-tabs::-webkit-scrollbar{display:none}
+  .fin-tab{flex:none;background:none;border:none;padding:11px 15px;font-size:13.5px;font-weight:600;color:var(--ink-soft);border-bottom:2.5px solid transparent;white-space:nowrap}
+  .fin-tab:hover{color:var(--ink)}
+  .fin-tab.active{color:var(--primary-dark);border-bottom-color:var(--primary)}
+  .lr-tbl td{padding:8px 6px}
+  .lr-tbl .lr-head td{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--primary);padding-top:14px;border-bottom:1px solid var(--line)}
+  .lr-tbl .lr-total td{border-top:2px solid var(--ink);font-weight:800;font-size:15px;padding-top:12px}
   /* ===== Menu kebab (dropdown) ===== */
   .menu-wrap{position:relative;flex:none}
   .kebab{width:40px;height:40px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--ink-soft);display:grid;place-items:center;flex:none}
@@ -432,6 +441,7 @@ function viewDashboard(){
   ].sort((a,b)=>(b.d||'').localeCompare(a.d||'')).slice(0,6);
 
   return ''
+  +'<div class="banner" style="background:var(--primary-tint);border-color:var(--primary);margin-bottom:16px">'+svg(I.arrow,15)+'<div><b>Alur dokumen:</b> Penawaran &rarr; Laporan Pengerjaan &rarr; BAST &rarr; Invoice. Setiap dokumen punya tombol <b>Invoice</b> atau <b>BAST</b> untuk membuat dokumen lanjutan tanpa ketik ulang.</div></div>'
   +'<div class="page-head"><div><div class="eyebrow">Ringkasan</div><h1>Selamat datang'+(S.company.nama?', '+esc(S.company.nama):'')+'</h1>'
   +'<p>Pantau penawaran, invoice, dan arus kas bisnis AC Anda.</p></div></div>'
   +(S.company.nama?'':'<div class="banner">'+svg(I.gear,16)+'<div>Lengkapi <b>Pengaturan</b> dulu (nama perusahaan, kontak, rekening). Data ini muncul di kop semua dokumen PDF & Excel.</div></div>')
@@ -560,7 +570,7 @@ function listQuotation(){
         +'<td class="muted" style="font-size:13px">'+esc(x.perihal||'-')+'</td>'
         +'<td class="num">'+rupiah(x.grandTotal)+'</td>'
         +'<td><div class="row-actions">'
-          +'<button class="btn btn-sm" data-action="quote-toinv" data-id="'+x.id+'" title="Jadikan invoice">'+svg(I.arrow,13)+'</button>'
+          +'<button class="btn btn-sm" data-action="quote-toinv" data-id="'+x.id+'" title="Buat Invoice">'+svg(I.invoice,13)+'Invoice</button>'+'<button class="btn btn-sm" data-action="quote-tobast" data-id="'+x.id+'" title="Buat BAST">'+svg(I.handover,13)+'BAST</button>'
           +'<button class="btn btn-sm" data-action="quote-pdf" data-id="'+x.id+'">'+svg(I.pdf,13)+'PDF</button>'
           +'<button class="btn btn-sm" data-action="quote-xls" data-id="'+x.id+'">'+svg(I.xls,13)+'Excel</button>'
           +'<button class="btn btn-sm" data-action="quote-edit" data-id="'+x.id+'">'+svg(I.edit,13)+'</button>'
@@ -588,6 +598,7 @@ function quotationFormHtml(){
   return ''
   +'<div class="page-head"><div><div class="eyebrow">Penawaran</div><h1>'+(S.quotations.find(x=>x.id===e.id)?'Edit penawaran':'Penawaran baru')+'</h1></div>'
   +'<button class="btn btn-ghost" data-action="cancel">Batal</button></div>'
+  +(e.refDoc?'<div class="banner" style="margin-bottom:12px">'+svg(I.handover,15)+'<div>Dibuat dari dokumen <b>'+esc(e.refDoc)+'</b> — periksa dan sesuaikan data sebelum menyimpan.</div></div>':'')
   +'<div class="card card-pad">'
     +'<div class="form-grid">'
       +'<div class="field"><label>Nomor</label><input type="text" id="f_nomor" value="'+esc(e.nomor)+'"></div>'
@@ -671,7 +682,7 @@ function listInvoice(){
         +'<td><button class="badge '+st[0]+'" data-action="inv-status" data-id="'+x.id+'" style="border:none;cursor:pointer">'+st[1]+'</button></td>'
         +'<td class="num">'+rupiah(x.totalTagihan)+'</td>'
         +'<td><div class="row-actions">'
-          +'<button class="btn btn-sm" data-action="inv-income" data-id="'+x.id+'" title="Catat sebagai pemasukan">'+svg(I.money,13)+'</button>'
+          +'<button class="btn btn-sm" data-action="inv-income" data-id="'+x.id+'" title="Catat sebagai pemasukan">'+svg(I.money,13)+'</button>'+'<button class="btn btn-sm" data-action="inv-tobast" data-id="'+x.id+'" title="Buat BAST">'+svg(I.handover,13)+'BAST</button>'
           +'<button class="btn btn-sm" data-action="inv-pdf" data-id="'+x.id+'">'+svg(I.pdf,13)+'PDF</button>'
           +'<button class="btn btn-sm" data-action="inv-xls" data-id="'+x.id+'">'+svg(I.xls,13)+'Excel</button>'
           +'<button class="btn btn-sm" data-action="inv-edit" data-id="'+x.id+'">'+svg(I.edit,13)+'</button>'
@@ -708,7 +719,7 @@ function invoiceFormHtml(){
   const e=EDIT, editing=S.invoices.find(x=>x.id===e.id);
   return ''
   +'<div class="page-head"><div><div class="eyebrow">Invoice</div><h1>'+(editing?'Edit invoice':'Invoice baru')+'</h1>'
-  +(e.refQuote?'<p>Dari penawaran '+esc(e.refQuote)+'</p>':'')+'</div>'
+  +(e.refQuote?'<p class="list-meta">'+svg(I.quote,13)+' Dari penawaran '+esc(e.refQuote)+'</p>':'')+(e.refWr?'<p class="list-meta">'+svg(I.report,13)+' Dari laporan '+esc(e.refWr)+'</p>':'')+'</div>'
   +'<button class="btn btn-ghost" data-action="cancel">Batal</button></div>'
   +'<div class="card card-pad">'
     +'<div class="form-grid">'
@@ -825,7 +836,7 @@ function listWorkreport(){
         +'<td class="list-cust">'+esc(x.customerNama||'-')+'</td>'
         +'<td>'+wrTypeBadges(x.types)+'</td>'
         +'<td><div class="row-actions">'
-          +'<button class="btn btn-sm" data-action="wr-pdf" data-id="'+x.id+'">'+svg(I.pdf,13)+'PDF</button>'
+          +'<button class="btn btn-sm" data-action="wr-toinv" data-id="'+x.id+'" title="Buat Invoice">'+svg(I.invoice,13)+'Invoice</button>'+'<button class="btn btn-sm" data-action="wr-tobast" data-id="'+x.id+'" title="Buat BAST">'+svg(I.handover,13)+'BAST</button>'+'<button class="btn btn-sm" data-action="wr-pdf" data-id="'+x.id+'">'+svg(I.pdf,13)+'PDF</button>'
           +'<button class="btn btn-sm" data-action="wr-xls" data-id="'+x.id+'">'+svg(I.xls,13)+'Excel</button>'
           +'<button class="btn btn-sm" data-action="wr-edit" data-id="'+x.id+'">'+svg(I.edit,13)+'</button>'
           +'<button class="btn btn-sm btn-danger" data-action="wr-del" data-id="'+x.id+'">'+svg(I.trash,13)+'</button>'
@@ -1173,8 +1184,116 @@ function deliveryXLS(del){
   aoaFile(a, 'SuratJalan', 'SuratJalan-'+safeName(del.nomor)+'.xlsx', [10,30,10,12,26]);
 }
 
+/* ============ CROSS-DOCUMENT (sinkron antar dokumen) ============ */
+
+/* helper: resolve customer data dari id atau fields */
+function _custFields(src){
+  const c = src.customerId ? custById(src.customerId) : null;
+  return {
+    customerId : src.customerId||'',
+    p2Nama     : c ? (c.nama||'') : (src.customerNama||''),
+    p2Jabatan  : c ? (c.jabatan||'') : '',
+    p2Perusahaan: c ? (c.perusahaan||'') : (src.customerNama||''),
+    p2Alamat   : c ? (c.alamat||'') : (src.customerAlamat||src.tujuan||''),
+    customerNama: c ? (c.perusahaan||c.nama||'') : (src.customerNama||''),
+    customerAlamat: c ? (c.alamat||'') : (src.customerAlamat||''),
+    customerPIC: c ? (c.nama||'') : (src.customerPIC||''),
+  };
+}
+
+/* helper: rincian pekerjaan dari units laporan */
+function _rincianFromUnits(units){
+  if(!units||!units.length) return '1. \n2. ';
+  return units.map((u,i)=>{
+    const j=(WORK_TYPES.find(w=>w[0]===u.jenis)||[,u.jenis||''])[1];
+    return String(i+1)+'. '+(u.noAC?u.noAC+' — ':'')+j+(u.lokasi?' ('+u.lokasi+')':'');
+  }).join('\n');
+}
+
+/* ── Penawaran → Invoice (sudah ada, tetap dipakai) ── */
+/* ── Penawaran → BAST ── */
+function bastFromQuote(q){
+  const cf=_custFields(q);
+  EDIT={
+    id:uid(), nomor:nextNumber('handover','BAST'), tanggal:today(),
+    p1Nama:S.company.penanggungJawab||'', p1Jabatan:'', p1Perusahaan:S.company.nama||'', p1Alamat:S.company.alamat||'',
+    customerId:cf.customerId, p2Nama:cf.p2Nama, p2Jabatan:cf.p2Jabatan, p2Perusahaan:cf.p2Perusahaan, p2Alamat:cf.p2Alamat,
+    lokasi:cf.customerAlamat||'', pekerjaan:q.perihal||'Pekerjaan perawatan/perbaikan AC',
+    rincian: (q.jasa||[]).filter(it=>it.desc).map((it,i)=>String(i+1)+'. '+it.desc).join('\n')||'1. \n2. ',
+    kondisi:'Pekerjaan telah selesai 100% dan diterima dalam kondisi baik.',
+    refDoc:q.nomor||'',
+  };
+  S.view='handover'; renderNav();
+  S.form={ html: handoverFormHtml(), after:null };
+  render(); window.scrollTo(0,0);
+  toast('BAST dibuat dari penawaran '+q.nomor);
+}
+
+/* ── Laporan → Invoice ── */
+async function invoiceFromWorkreport(id){
+  const wr = await dbGet('ac:wr:'+id);
+  if(!wr){ toast('Data laporan tidak ditemukan'); return; }
+  const cf=_custFields(wr);
+  const jasaItems=(wr.units||[]).map(u=>({
+    desc:(WORK_TYPES.find(w=>w[0]===u.jenis)||[,u.jenis||''])[1]+(u.noAC?' — '+u.noAC:'')+(u.lokasi?' ('+u.lokasi+')':''),
+    qty:1, satuan:'unit', harga:0
+  }));
+  EDIT={
+    id:uid(), nomor:nextNumber('invoice','INV'), tanggal:today(), jatuhTempo:'',
+    customerId:cf.customerId, customerNama:cf.customerNama, customerAlamat:cf.customerAlamat, customerPIC:cf.customerPIC,
+    perihal:'Tagihan Jasa Perawatan/Perbaikan AC',
+    jasa: jasaItems.length ? jasaItems : [blankItem()],
+    material:[], diskonTipe:'rp', diskonNilai:0,
+    ppn:true, pph23:false, pph23Base:'jasa', status:'draft',
+    catatan:'Mohon pembayaran ke rekening yang tertera.',
+    refWr: wr.nomor,
+  };
+  S.view='invoice'; renderNav();
+  S.form={ html: invoiceFormHtml(), after: wireInvoiceForm };
+  render(); window.scrollTo(0,0);
+  toast('Invoice dibuat dari laporan '+wr.nomor);
+}
+
+/* ── Laporan → BAST ── */
+async function bastFromWorkreport(id){
+  const wr = await dbGet('ac:wr:'+id);
+  if(!wr){ toast('Data laporan tidak ditemukan'); return; }
+  const cf=_custFields(wr);
+  EDIT={
+    id:uid(), nomor:nextNumber('handover','BAST'), tanggal:today(),
+    p1Nama:S.company.penanggungJawab||'', p1Jabatan:'', p1Perusahaan:S.company.nama||'', p1Alamat:S.company.alamat||'',
+    customerId:cf.customerId, p2Nama:cf.p2Nama, p2Jabatan:cf.p2Jabatan, p2Perusahaan:cf.p2Perusahaan, p2Alamat:cf.p2Alamat,
+    lokasi:wr.lokasi||cf.customerAlamat||'', pekerjaan:'Pekerjaan perawatan/perbaikan AC',
+    rincian:_rincianFromUnits(wr.units),
+    kondisi:'Pekerjaan telah selesai 100% dan diterima dalam kondisi baik.',
+    refDoc:wr.nomor||'',
+  };
+  S.view='handover'; renderNav();
+  S.form={ html: handoverFormHtml(), after:null };
+  render(); window.scrollTo(0,0);
+  toast('BAST dibuat dari laporan '+wr.nomor);
+}
+
+/* ── Invoice → BAST ── */
+function bastFromInvoice(inv){
+  const cf=_custFields(inv);
+  EDIT={
+    id:uid(), nomor:nextNumber('handover','BAST'), tanggal:today(),
+    p1Nama:S.company.penanggungJawab||'', p1Jabatan:'', p1Perusahaan:S.company.nama||'', p1Alamat:S.company.alamat||'',
+    customerId:cf.customerId, p2Nama:cf.p2Nama, p2Jabatan:cf.p2Jabatan, p2Perusahaan:cf.p2Perusahaan, p2Alamat:cf.p2Alamat,
+    lokasi:cf.customerAlamat||'', pekerjaan:inv.perihal||'Pekerjaan perawatan/perbaikan AC',
+    rincian: (inv.jasa||[]).filter(it=>it.desc).map((it,i)=>String(i+1)+'. '+it.desc).join('\n')||'1. \n2. ',
+    kondisi:'Pekerjaan telah selesai 100% dan diterima dalam kondisi baik.',
+    refDoc:inv.nomor||'',
+  };
+  S.view='handover'; renderNav();
+  S.form={ html: handoverFormHtml(), after:null };
+  render(); window.scrollTo(0,0);
+  toast('BAST dibuat dari invoice '+inv.nomor);
+}
+
 /* ============ KEUANGAN ============ */
-S.finPeriod='month'; S.finFilter='all';
+S.finPeriod='month'; S.finFilter='all'; S.finTab='kas'; S.finYear=new Date().getFullYear();
 const KAT_MASUK=['Pendapatan jasa','Pendapatan material','Pendapatan lain'];
 const KAT_KELUAR=['Pembelian material','Sparepart','Gaji & upah','Transportasi','Operasional','Sewa','Lain-lain'];
 function periodRange(p){
@@ -1194,40 +1313,32 @@ function financeData(){
   return {list,masuk,keluar,laba:masuk-keluar,label};
 }
 function viewFinance(){
-  const {list,masuk,keluar,laba,label}=financeData();
-  const shown=list.filter(t=>S.finFilter==='all'||t.jenis===S.finFilter);
+  const {label}=financeData();
+  const showPeriod = (S.finTab==='kas'||S.finTab==='labarugi');
+  let body='';
+  if(S.finTab==='kas') body=finKasView();
+  else if(S.finTab==='labarugi') body=finLabaRugiView();
+  else if(S.finTab==='bulanan') body=finBulananView();
+  else if(S.finTab==='tahunan') body=finTahunanView();
   return ''
-  +'<div class="page-head"><div><div class="eyebrow">Keuangan</div><h1>Laporan Keuangan</h1><p>Arus kas masuk & keluar dan laba rugi — '+esc(label)+'.</p></div>'
-  +'<div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn" data-action="fin-pdf">'+svg(I.pdf,15)+'PDF</button>'
-  +'<button class="btn" data-action="fin-xls">'+svg(I.xls,15)+'Excel</button>'
+  +'<div class="page-head"><div><div class="eyebrow">Keuangan</div><h1>Laporan Keuangan</h1><p>Buku kas, laba rugi, rekap bulanan & tahunan untuk SPT.</p></div>'
+  +'<div style="display:flex;gap:9px;flex-wrap:wrap">'
+  +(showPeriod?'<button class="btn" data-action="fin-pdf">'+svg(I.pdf,15)+'PDF</button><button class="btn" data-action="fin-xls">'+svg(I.xls,15)+'Excel</button>':'')
   +'<button class="btn btn-primary" data-nav="newtrx">'+svg(I.plus,15)+'Transaksi</button></div></div>'
-  +'<div class="toolbar"><select id="finPeriod" style="max-width:200px">'
+  + finTabsBar()
+  +(showPeriod?'<div class="toolbar"><select id="finPeriod" style="max-width:200px">'
     +['month|Bulan ini','lastmonth|Bulan lalu','year|Tahun ini','all|Semua'].map(o=>{const[v,l]=o.split('|');return '<option value="'+v+'"'+(S.finPeriod===v?' selected':'')+'>'+l+'</option>';}).join('')
-    +'</select><div class="seg"><button class="'+(S.finFilter==='all'?'active':'')+'" data-fin-filter="all">Semua</button><button class="'+(S.finFilter==='masuk'?'active':'')+'" data-fin-filter="masuk">Masuk</button><button class="'+(S.finFilter==='keluar'?'active':'')+'" data-fin-filter="keluar">Keluar</button></div></div>'
-  +'<div class="stats">'
-    +'<div class="stat good"><div class="lbl">'+svg(I.down,14)+'Total pemasukan</div><div class="val">'+rupiah(masuk)+'</div></div>'
-    +'<div class="stat bad"><div class="lbl">'+svg(I.up,14)+'Total pengeluaran</div><div class="val">'+rupiah(keluar)+'</div></div>'
-    +'<div class="stat"><div class="lbl">'+svg(I.money,14)+(laba>=0?'Laba bersih':'Rugi bersih')+'</div><div class="val" style="color:'+(laba>=0?'var(--good)':'var(--bad)')+'">'+rupiah(laba)+'</div></div>'
-  +'</div>'
-  +'<div class="grid-2" style="margin-bottom:22px">'
-    +'<div class="card card-pad"><h3 style="font-size:14px;margin-bottom:10px">Arus kas 6 bulan terakhir</h3><div class="chart-box"><canvas id="chartCash"></canvas></div></div>'
-    +'<div class="card card-pad"><h3 style="font-size:14px;margin-bottom:10px">Pengeluaran per kategori</h3><div class="chart-box"><canvas id="chartCat"></canvas></div></div>'
-  +'</div>'
-  +(shown.length? '<div class="card"><div class="table-scroll"><table class="tbl"><thead><tr>'
-      +'<th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="num">Jumlah</th><th></th></tr></thead><tbody>'
-      + shown.map(t=>'<tr><td class="nowrap">'+tglPendek(t.tanggal)+'</td>'
-        +'<td>'+esc(t.keterangan||'-')+'</td>'
-        +'<td><span class="badge '+(t.jenis==='masuk'?'in':'out')+'">'+(t.jenis==='masuk'?'Masuk':'Keluar')+'</span> <span class="muted" style="font-size:12px">'+esc(t.kategori||'')+'</span></td>'
-        +'<td class="num" style="color:'+(t.jenis==='masuk'?'var(--good)':'var(--bad)')+';font-weight:700">'+(t.jenis==='masuk'?'+ ':'- ')+rupiah(t.jumlah)+'</td>'
-        +'<td><div class="row-actions"><button class="btn btn-sm" data-action="trx-edit" data-id="'+t.id+'">'+svg(I.edit,13)+'</button>'
-          +'<button class="btn btn-sm btn-danger" data-action="trx-del" data-id="'+t.id+'">'+svg(I.trash,13)+'</button></div></td></tr>').join('')
-      +'</tbody></table></div></div>'
-    : emptyState(I.money,'Belum ada transaksi','Catat pemasukan & pengeluaran untuk melihat laba rugi.','<button class="btn btn-primary" data-nav="newtrx" style="margin-top:14px">'+svg(I.plus,15)+'Transaksi baru</button>'));
+    +'</select><span class="muted" style="font-size:13px">'+esc(label)+'</span></div>':'')
+  + body
+  ;
 }
 let _charts={};
 function drawFinanceCharts(){
   Object.values(_charts).forEach(c=>{try{c.destroy()}catch(e){}}); _charts={};
   if(typeof Chart==='undefined') return;
+  if(S.finTab==='bulanan'){ drawYearChart(); return; }
+  if(S.finTab!=='kas' && S.finTab!=='labarugi') return;
+  if(!document.getElementById('chartCash')) return;
   const now=new Date(); const labels=[],mIn=[],mOut=[];
   for(let i=5;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1);
     labels.push(BULAN[d.getMonth()].slice(0,3));
@@ -1524,6 +1635,194 @@ async function financePDF(){
   doc.save('LaporanKeuangan-'+safeName(d.label)+'.pdf');
 }
 
+/* ============ LAPORAN KEUANGAN LANJUTAN ============ */
+S.finTab = S.finTab || 'kas';
+
+function finTabsBar(){
+  const tabs=[['kas','Buku Kas'],['labarugi','Laba Rugi'],['bulanan','Rekap Bulanan'],['tahunan','Tahunan / SPT']];
+  return '<div class="fin-tabs">'+tabs.map(([k,l])=>
+    '<button class="fin-tab '+(S.finTab===k?'active':'')+'" data-fintab="'+k+'">'+l+'</button>').join('')+'</div>';
+}
+
+/* Data agregat per kategori untuk satu periode */
+function financeBreakdown(){
+  const d=financeData();
+  const inCat={}, outCat={};
+  d.list.forEach(t=>{ const k=t.kategori||'Lain-lain';
+    if(t.jenis==='masuk') inCat[k]=(inCat[k]||0)+num(t.jumlah); else outCat[k]=(outCat[k]||0)+num(t.jumlah); });
+  return {...d, inCat, outCat};
+}
+
+/* Data 12 bulan pada satu tahun */
+function yearlyData(year){
+  const rows=[]; let tIn=0,tOut=0;
+  for(let mo=0; mo<12; mo++){
+    const inM=S.transactions.filter(t=>{const x=new Date(t.tanggal+'T00:00:00'); return t.jenis==='masuk'&&x.getMonth()===mo&&x.getFullYear()===year;}).reduce((a,t)=>a+num(t.jumlah),0);
+    const outM=S.transactions.filter(t=>{const x=new Date(t.tanggal+'T00:00:00'); return t.jenis==='keluar'&&x.getMonth()===mo&&x.getFullYear()===year;}).reduce((a,t)=>a+num(t.jumlah),0);
+    rows.push({mo, masuk:inM, keluar:outM, laba:inM-outM}); tIn+=inM; tOut+=outM;
+  }
+  return {rows, tIn, tOut, laba:tIn-tOut, year};
+}
+function txYears(){
+  const ys=[...new Set(S.transactions.map(t=>(t.tanggal||'').slice(0,4)).filter(Boolean))].map(Number).sort((a,b)=>b-a);
+  if(!ys.includes(new Date().getFullYear())) ys.unshift(new Date().getFullYear());
+  return ys;
+}
+
+/* ---------- TAB: BUKU KAS (running balance) ---------- */
+function finKasView(){
+  const d=financeData();
+  const asc=d.list.slice().sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||'')||(a.id>b.id?1:-1));
+  let saldo=0; const rows=asc.map(t=>{ const masuk=t.jenis==='masuk'?num(t.jumlah):0, keluar=t.jenis==='keluar'?num(t.jumlah):0; saldo+=masuk-keluar; return {t,masuk,keluar,saldo}; });
+  return ''
+  +'<div class="stats">'
+    +'<div class="stat good"><div class="lbl">'+svg(I.down,14)+'Total masuk</div><div class="val">'+rupiah(d.masuk)+'</div></div>'
+    +'<div class="stat bad"><div class="lbl">'+svg(I.up,14)+'Total keluar</div><div class="val">'+rupiah(d.keluar)+'</div></div>'
+    +'<div class="stat"><div class="lbl">'+svg(I.money,14)+'Saldo akhir</div><div class="val" style="color:'+(saldo>=0?'var(--good)':'var(--bad)')+'">'+rupiah(saldo)+'</div></div>'
+  +'</div>'
+  +(rows.length? '<div class="card"><div class="table-scroll"><table class="tbl"><thead><tr>'
+    +'<th>Tanggal</th><th>Keterangan</th><th class="num">Masuk</th><th class="num">Keluar</th><th class="num">Saldo</th><th></th></tr></thead><tbody>'
+    + rows.map(r=>'<tr><td class="nowrap">'+tglPendek(r.t.tanggal)+'</td>'
+        +'<td>'+esc(r.t.keterangan||'-')+'<div class="list-meta">'+esc(r.t.kategori||'')+'</div></td>'
+        +'<td class="num" style="color:var(--good)">'+(r.masuk?rupiah(r.masuk):'')+'</td>'
+        +'<td class="num" style="color:var(--bad)">'+(r.keluar?rupiah(r.keluar):'')+'</td>'
+        +'<td class="num" style="font-weight:700">'+rupiah(r.saldo)+'</td>'
+        +'<td><div class="row-actions"><button class="btn btn-sm" data-action="trx-edit" data-id="'+r.t.id+'">'+svg(I.edit,13)+'</button>'
+          +'<button class="btn btn-sm btn-danger" data-action="trx-del" data-id="'+r.t.id+'">'+svg(I.trash,13)+'</button></div></td></tr>').join('')
+    +'</tbody><tfoot><tr><td colspan="2" style="text-align:right;font-weight:700">Saldo akhir</td>'
+    +'<td class="num" style="font-weight:700">'+rupiah(d.masuk)+'</td><td class="num" style="font-weight:700">'+rupiah(d.keluar)+'</td>'
+    +'<td class="num" style="font-weight:800;color:'+(saldo>=0?'var(--good)':'var(--bad)')+'">'+rupiah(saldo)+'</td><td></td></tr></tfoot></table></div></div>'
+    : emptyState(I.money,'Belum ada transaksi','Catat pemasukan & pengeluaran untuk melihat buku kas.','<button class="btn btn-primary" data-nav="newtrx" style="margin-top:14px">'+svg(I.plus,15)+'Transaksi baru</button>'));
+}
+
+/* ---------- TAB: LABA RUGI (per kategori) ---------- */
+function finLabaRugiView(){
+  const b=financeBreakdown();
+  const inKeys=Object.keys(b.inCat).sort((a,c)=>b.inCat[c]-b.inCat[a]);
+  const outKeys=Object.keys(b.outCat).sort((a,c)=>b.outCat[c]-b.outCat[a]);
+  const row=(l,v,strong)=>'<tr'+(strong?' style="font-weight:700"':'')+'><td>'+esc(l)+'</td><td class="num"'+(strong?' style="font-weight:700"':'')+'>'+rupiah(v)+'</td></tr>';
+  return ''
+  +'<div class="card card-pad" style="max-width:640px">'
+    +'<h3 style="font-size:15px;margin-bottom:4px">Laporan Laba Rugi</h3>'
+    +'<p class="muted" style="font-size:13px;margin-bottom:14px">Metode kas — '+esc(b.label)+'</p>'
+    +'<table class="tbl lr-tbl"><tbody>'
+    +'<tr class="lr-head"><td colspan="2">PENDAPATAN</td></tr>'
+    +(inKeys.length? inKeys.map(k=>row(k,b.inCat[k])).join('') : '<tr><td class="muted">— belum ada —</td><td class="num muted">0</td></tr>')
+    + row('Total Pendapatan (A)', b.masuk, true)
+    +'<tr class="lr-head"><td colspan="2">BEBAN / PENGELUARAN</td></tr>'
+    +(outKeys.length? outKeys.map(k=>row(k,b.outCat[k])).join('') : '<tr><td class="muted">— belum ada —</td><td class="num muted">0</td></tr>')
+    + row('Total Beban (B)', b.keluar, true)
+    +'<tr class="lr-total"><td>'+(b.laba>=0?'LABA BERSIH (A − B)':'RUGI BERSIH (A − B)')+'</td><td class="num" style="color:'+(b.laba>=0?'var(--good)':'var(--bad)')+'">'+rupiah(b.laba)+'</td></tr>'
+    +'</tbody></table>'
+    +'<p class="muted" style="font-size:12px;margin-top:14px">Catatan: laporan berbasis kas (uang benar-benar diterima/dikeluarkan), cocok untuk UMKM. Untuk SPT, gunakan tab Tahunan.</p>'
+  +'</div>';
+}
+
+/* ---------- TAB: REKAP BULANAN (12 bulan) ---------- */
+function finBulananView(){
+  const year=S.finYear||new Date().getFullYear();
+  const yd=yearlyData(year);
+  const opts=txYears().map(y=>'<option value="'+y+'"'+(y===year?' selected':'')+'>'+y+'</option>').join('');
+  return ''
+  +'<div class="toolbar"><label style="font-size:13px;font-weight:600;color:var(--ink-soft)">Tahun:</label><select id="finYear" style="max-width:130px">'+opts+'</select></div>'
+  +'<div class="card card-pad" style="margin-bottom:16px"><h3 style="font-size:14px;margin-bottom:10px">Grafik laba rugi '+year+'</h3><div class="chart-box"><canvas id="chartYear"></canvas></div></div>'
+  +'<div class="card"><div class="table-scroll"><table class="tbl"><thead><tr><th>Bulan</th><th class="num">Pemasukan</th><th class="num">Pengeluaran</th><th class="num">Laba/Rugi</th></tr></thead><tbody>'
+  + yd.rows.map(r=>'<tr><td>'+BULAN[r.mo]+'</td>'
+      +'<td class="num" style="color:var(--good)">'+rupiah(r.masuk)+'</td>'
+      +'<td class="num" style="color:var(--bad)">'+rupiah(r.keluar)+'</td>'
+      +'<td class="num" style="font-weight:700;color:'+(r.laba>=0?'var(--good)':'var(--bad)')+'">'+rupiah(r.laba)+'</td></tr>').join('')
+  +'</tbody><tfoot><tr><td style="font-weight:800">TOTAL '+year+'</td>'
+    +'<td class="num" style="font-weight:800">'+rupiah(yd.tIn)+'</td>'
+    +'<td class="num" style="font-weight:800">'+rupiah(yd.tOut)+'</td>'
+    +'<td class="num" style="font-weight:800;color:'+(yd.laba>=0?'var(--good)':'var(--bad)')+'">'+rupiah(yd.laba)+'</td></tr></tfoot></table></div></div>';
+}
+
+/* ---------- TAB: TAHUNAN / SPT ---------- */
+function finTahunanView(){
+  const year=S.finYear||new Date().getFullYear();
+  const yd=yearlyData(year);
+  const opts=txYears().map(y=>'<option value="'+y+'"'+(y===year?' selected':'')+'>'+y+'</option>').join('');
+  // rekap kategori setahun
+  const inCat={}, outCat={};
+  S.transactions.forEach(t=>{ const x=new Date(t.tanggal+'T00:00:00'); if(x.getFullYear()!==year) return;
+    const k=t.kategori||'Lain-lain'; if(t.jenis==='masuk') inCat[k]=(inCat[k]||0)+num(t.jumlah); else outCat[k]=(outCat[k]||0)+num(t.jumlah); });
+  const peredaran=yd.tIn; // omzet bruto setahun
+  const norma=Math.round(peredaran*0.005); // PP 55/2022: PPh final UMKM 0,5%
+  const row=(l,v,s)=>'<tr'+(s?' style="font-weight:700"':'')+'><td>'+esc(l)+'</td><td class="num">'+rupiah(v)+'</td></tr>';
+  return ''
+  +'<div class="toolbar"><label style="font-size:13px;font-weight:600;color:var(--ink-soft)">Tahun pajak:</label><select id="finYear" style="max-width:130px">'+opts+'</select>'
+    +'<button class="btn" data-action="spt-pdf">'+svg(I.pdf,15)+'PDF</button><button class="btn" data-action="spt-xls">'+svg(I.xls,15)+'Excel</button></div>'
+  +'<div class="stats">'
+    +'<div class="stat"><div class="lbl">'+svg(I.money,14)+'Peredaran bruto (omzet) '+year+'</div><div class="val">'+rupiah(peredaran)+'</div></div>'
+    +'<div class="stat good"><div class="lbl">'+svg(I.money,14)+'Laba bersih (pembukuan)</div><div class="val" style="color:'+(yd.laba>=0?'var(--good)':'var(--bad)')+'">'+rupiah(yd.laba)+'</div></div>'
+    +'<div class="stat"><div class="lbl">'+svg(I.money,14)+'Estimasi PPh final 0,5%</div><div class="val">'+rupiah(norma)+'</div></div>'
+  +'</div>'
+  +'<div class="grid-2">'
+    +'<div class="card card-pad"><h3 style="font-size:14px;margin-bottom:8px">Ringkasan Pendapatan '+year+'</h3>'
+      +'<table class="tbl"><tbody>'+ (Object.keys(inCat).length? Object.keys(inCat).map(k=>row(k,inCat[k])).join(''):'<tr><td class="muted">—</td><td class="num muted">0</td></tr>')
+      + row('Total Peredaran Bruto', peredaran, true)+'</tbody></table></div>'
+    +'<div class="card card-pad"><h3 style="font-size:14px;margin-bottom:8px">Ringkasan Biaya '+year+'</h3>'
+      +'<table class="tbl"><tbody>'+ (Object.keys(outCat).length? Object.keys(outCat).map(k=>row(k,outCat[k])).join(''):'<tr><td class="muted">—</td><td class="num muted">0</td></tr>')
+      + row('Total Biaya', yd.tOut, true)+'</tbody></table></div>'
+  +'</div>'
+  +'<div class="banner" style="margin-top:16px"><div><b>Untuk pelaporan SPT Tahunan:</b> data di atas adalah rekap dari catatan Anda. '
+    +'Skema <b>PPh Final UMKM 0,5%</b> (PP 55/2022) dihitung dari peredaran bruto, berlaku bagi wajib pajak dengan omzet &le; Rp4,8 miliar/tahun. '
+    +'Angka ini <b>estimasi</b> — untuk nilai final dan pengisian formulir, konsultasikan dengan konsultan pajak atau petugas KPP/DJP Online, karena ada ketentuan (mis. batas omzet tidak kena pajak Rp500 juta untuk WP orang pribadi) yang perlu disesuaikan dengan kondisi Anda.</div></div>';
+}
+
+/* ---------- EXPORT: SPT Tahunan ---------- */
+function sptData(year){
+  const yd=yearlyData(year); const inCat={}, outCat={};
+  S.transactions.forEach(t=>{ const x=new Date(t.tanggal+'T00:00:00'); if(x.getFullYear()!==year) return;
+    const k=t.kategori||'Lain-lain'; if(t.jenis==='masuk') inCat[k]=(inCat[k]||0)+num(t.jumlah); else outCat[k]=(outCat[k]||0)+num(t.jumlah); });
+  return {yd, inCat, outCat, peredaran:yd.tIn, pph:Math.round(yd.tIn*0.005)};
+}
+async function sptPDF(){
+  const year=S.finYear||new Date().getFullYear(); const s=sptData(year);
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4'}); const M=14;
+  let y=await pdfHead(doc,{title:'REKAP TAHUNAN (SPT)',meta:['Tahun pajak: '+year,'Dicetak: '+tglPanjang(today())]});
+  doc.autoTable({ startY:y, theme:'grid', head:[['Bulan','Pemasukan','Pengeluaran','Laba/Rugi']],
+    body: s.yd.rows.map(r=>[BULAN[r.mo], rpPlain(r.masuk), rpPlain(r.keluar), rpPlain(r.laba)]),
+    foot:[['TOTAL '+year, rpPlain(s.yd.tIn), rpPlain(s.yd.tOut), rpPlain(s.yd.laba)]],
+    styles:{fontSize:8.6,cellPadding:1.6}, headStyles:{fillColor:[31,111,178],textColor:[255,255,255]},
+    footStyles:{fillColor:[236,243,247],textColor:[20,20,20],fontStyle:'bold'},
+    columnStyles:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'}}, margin:{left:M,right:M} });
+  y=doc.lastAutoTable.finalY+6;
+  doc.autoTable({ startY:y, theme:'grid', head:[['Ringkasan Pajak','Nilai (Rp)']],
+    body:[['Peredaran Bruto (Omzet)',rpPlain(s.peredaran)],['Laba Bersih (Pembukuan)',rpPlain(s.yd.laba)],['Estimasi PPh Final UMKM 0,5%',rpPlain(s.pph)]],
+    styles:{fontSize:9.2,cellPadding:2}, headStyles:{fillColor:[31,111,178],textColor:[255,255,255]},
+    columnStyles:{0:{cellWidth:80},1:{halign:'right'}}, margin:{left:M,right:M} });
+  y=doc.lastAutoTable.finalY+6;
+  y=pdfNote(doc,y,'Catatan','Estimasi PPh Final 0,5% (PP 55/2022) dari peredaran bruto, untuk WP dengan omzet <= Rp4,8 M/tahun. Angka bersifat estimasi; konsultasikan dengan konsultan pajak / KPP untuk pelaporan resmi.');
+  doc.save('SPT-Tahunan-'+year+'.pdf');
+}
+function sptXLS(){
+  const year=S.finYear||new Date().getFullYear(); const s=sptData(year);
+  const a=coHeaderAOA();
+  a.push([], ['REKAP TAHUNAN UNTUK SPT'], ['Tahun pajak', year], ['Dicetak', tglPanjang(today())]);
+  a.push([], ['Bulan','Pemasukan','Pengeluaran','Laba/Rugi']);
+  s.yd.rows.forEach(r=>a.push([BULAN[r.mo], r.masuk, r.keluar, r.laba]));
+  a.push(['TOTAL '+year, s.yd.tIn, s.yd.tOut, s.yd.laba]);
+  a.push([], ['RINGKASAN PENDAPATAN']); Object.keys(s.inCat).forEach(k=>a.push([k, s.inCat[k]])); a.push(['Total Peredaran Bruto', s.peredaran]);
+  a.push([], ['RINGKASAN BIAYA']); Object.keys(s.outCat).forEach(k=>a.push([k, s.outCat[k]])); a.push(['Total Biaya', s.yd.tOut]);
+  a.push([], ['Peredaran Bruto (Omzet)', s.peredaran], ['Laba Bersih', s.yd.laba], ['Estimasi PPh Final UMKM 0,5%', s.pph]);
+  a.push([], ['Catatan','Estimasi PPh Final 0,5% (PP 55/2022). Konsultasikan dengan konsultan pajak/KPP untuk pelaporan resmi.']);
+  aoaFile(a, 'SPT '+year, 'SPT-Tahunan-'+year+'.xlsx', [26,18,18,18]);
+}
+
+function drawYearChart(){
+  if(typeof Chart==='undefined') return;
+  const year=S.finYear||new Date().getFullYear(); const yd=yearlyData(year);
+  const cv=document.getElementById('chartYear'); if(!cv) return;
+  if(window._yrChart){try{window._yrChart.destroy()}catch(e){}}
+  window._yrChart=new Chart(cv,{type:'bar',data:{labels:BULAN.map(m=>m.slice(0,3)),datasets:[
+    {label:'Masuk',data:yd.rows.map(r=>r.masuk),backgroundColor:'#15936A',borderRadius:4},
+    {label:'Keluar',data:yd.rows.map(r=>r.keluar),backgroundColor:'#D24338',borderRadius:4},
+    {label:'Laba',type:'line',data:yd.rows.map(r=>r.laba),borderColor:'#1F6FB2',backgroundColor:'#1F6FB2',tension:.3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:12,font:{size:11}}}},
+      scales:{y:{ticks:{callback:v=>'Rp '+(v/1000)+'k',font:{size:10}}},x:{ticks:{font:{size:10}}}}}});
+}
+
 /* ============ HELPER EKSPOR EXCEL (SheetJS) ============ */
 function aoaFile(aoa, sheetName, filename, colW){
   const ws=XLSX.utils.aoa_to_sheet(aoa);
@@ -1653,6 +1952,10 @@ async function handleAction(action,id,el){
     case 'quote-pdf': { const q=S.quotations.find(x=>x.id===id); if(q) await quotePDF(q); break; }
     case 'quote-xls': { const q=S.quotations.find(x=>x.id===id); if(q) quoteXLS(q); break; }
     case 'quote-toinv': { const q=S.quotations.find(x=>x.id===id); if(q){ S.view='invoice'; renderNav(); invoiceFromQuote(q); } break; }
+    case 'quote-tobast': { const q=S.quotations.find(x=>x.id===id); if(q) bastFromQuote(q); break; }
+    case 'wr-toinv': { toast('Menyiapkan invoice...'); await invoiceFromWorkreport(id); break; }
+    case 'wr-tobast': { toast('Menyiapkan BAST...'); await bastFromWorkreport(id); break; }
+    case 'inv-tobast': { const v=S.invoices.find(x=>x.id===id); if(v) bastFromInvoice(v); break; }
     /* Invoice */
     case 'inv-save': await saveInvoice(); break;
     case 'inv-edit': { const v=S.invoices.find(x=>x.id===id); if(v) openInvoice(v); break; }
@@ -1678,6 +1981,8 @@ async function handleAction(action,id,el){
     case 'trx-edit': { const t=S.transactions.find(x=>x.id===id); if(t) openTransaction(t); break; }
     case 'trx-del': { if(confirm('Hapus transaksi ini?')){ S.transactions=S.transactions.filter(x=>x.id!==id); await saveCol('transactions'); render(); toast('Transaksi dihapus'); } break; }
     case 'fin-pdf': await financePDF(); break;
+    case 'spt-pdf': await sptPDF(); break;
+    case 'spt-xls': sptXLS(); break;
     case 'fin-xls': financeXLS(); break;
   }
 }
@@ -1700,6 +2005,8 @@ document.addEventListener('click', async ev=>{
   const actEl=ev.target.closest('[data-action]');
   if(actEl){ ev.preventDefault(); try{ await handleAction(actEl.getAttribute('data-action'), actEl.getAttribute('data-id'), actEl); }
     catch(e){ console.error(e); toast('Terjadi kesalahan, coba lagi'); } return; }
+  const finTabEl=ev.target.closest('[data-fintab]');
+  if(finTabEl){ S.finTab=finTabEl.getAttribute('data-fintab'); render(); return; }
   const finF=ev.target.closest('[data-fin-filter]');
   if(finF){ S.finFilter=finF.getAttribute('data-fin-filter'); render(); return; }
 });
@@ -1713,6 +2020,7 @@ document.addEventListener('input', ev=>{
 });
 document.addEventListener('change', async ev=>{
   if(ev.target.id==='finPeriod'){ S.finPeriod=ev.target.value; render(); }
+  if(ev.target.id==='finYear'){ S.finYear=+ev.target.value; render(); }
   if(ev.target.id==='f_custpick'){ const c=custById(ev.target.value); if(c){ EDIT.customerId=c.id; const set=(i,v,emptyOnly)=>{const el=document.getElementById(i); if(el&&(!emptyOnly||!el.value)) el.value=v;}; set('f_cnama',c.perusahaan||c.nama||''); set('f_cpic',c.nama||''); set('f_calamat',c.alamat||''); set('f_lokasi',c.alamat||'',true); set('f_tujuan',c.alamat||'',true); } }
   if(ev.target.id==='f_custpick2'){ const c=custById(ev.target.value); if(c){ EDIT.customerId=c.id; const set=(i,v)=>{const el=document.getElementById(i); if(el) el.value=v;}; set('f_p2nama',c.nama||''); set('f_p2jab',c.jabatan||''); set('f_p2pe',c.perusahaan||''); set('f_p2al',c.alamat||''); } }
   if(ev.target.id==='c_logo'){ const f=ev.target.files&&ev.target.files[0]; if(f){ try{ S.company.logo=await compressImage(f,640,.82); render(); toast('Logo dimuat — klik Simpan profil'); }catch(e){ toast('Gagal memuat logo'); } } }
