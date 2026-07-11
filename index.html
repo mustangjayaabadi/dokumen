@@ -199,6 +199,17 @@
   .btn-logout:hover{color:var(--bad);border-color:var(--bad)}
   .preauth .menu-wrap{display:none}
   .preauth .brand-btn{pointer-events:none}
+  /* ===== Modal & tanda tangan ===== */
+  .modal-back{position:fixed;inset:0;background:rgba(10,30,45,.5);display:grid;place-items:center;z-index:200;padding:16px}
+  .modal{background:var(--surface);border-radius:16px;padding:22px;max-width:440px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.3);max-height:90vh;overflow-y:auto}
+  .modal h3{font-size:17px;margin-bottom:4px}
+  .modal-act{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+  .sw-row{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;cursor:pointer}
+  .sw-row input{width:17px;height:17px}
+  .sgn-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+  .sgn-cap{font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:5px}
+  .sgn-prev{height:82px;border:1px dashed var(--line);border-radius:10px;display:grid;place-items:center;background:var(--frost);overflow:hidden}
+  .sgn-prev img{max-width:100%;max-height:100%;object-fit:contain}
   /* ===== Sub-tab keuangan ===== */
   .fin-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-bottom:18px;border-bottom:1px solid var(--line)}
   .fin-tabs::-webkit-scrollbar{display:none}
@@ -499,6 +510,17 @@ function viewSettings(){
       +'<label class="btn btn-sm">'+svg(I.up,13)+'Unggah logo<input type="file" id="c_logo" accept="image/*" style="display:none"></label>'
       +(c.logo?'<button class="btn btn-sm btn-danger" id="rmLogo">'+svg(I.trash,13)+'Hapus logo</button>':'')
     +'</div>'
+    +'<hr class="div"><div class="section-title">Tanda tangan &amp; stempel <span class="tag mat">untuk PDF</span></div>'
+    +'<div class="field" style="max-width:340px;margin-bottom:12px"><label>Nama penandatangan default</label><input type="text" id="c_ttdnama" value="'+esc(c.ttdNama||c.penanggungJawab||'')+'" placeholder="Nama pada tanda tangan"></div>'
+    +'<div class="sgn-grid" style="max-width:520px">'
+      +'<div><div class="sgn-cap">Tanda tangan</div><div class="sgn-prev" id="ttdPrev">'+(c.ttd?'<img src="'+c.ttd+'">':'<span class="muted">belum ada</span>')+'</div>'
+        +'<div style="display:flex;gap:6px;margin-top:6px"><label class="btn btn-sm">'+svg(I.up,12)+'Unggah<input type="file" id="c_ttd" accept="image/*" hidden></label>'
+        +(c.ttd?'<button class="btn btn-sm btn-danger" id="rmTtd">'+svg(I.trash,12)+'</button>':'')+'</div></div>'
+      +'<div><div class="sgn-cap">Stempel</div><div class="sgn-prev" id="capPrev">'+(c.stempel?'<img src="'+c.stempel+'">':'<span class="muted">belum ada</span>')+'</div>'
+        +'<div style="display:flex;gap:6px;margin-top:6px"><label class="btn btn-sm">'+svg(I.up,12)+'Unggah<input type="file" id="c_stempel" accept="image/*" hidden></label>'
+        +(c.stempel?'<button class="btn btn-sm btn-danger" id="rmCap">'+svg(I.trash,12)+'</button>':'')+'</div></div>'
+    +'</div>'
+    +'<p class="muted" style="font-size:12px;margin-top:10px">Gunakan gambar berlatar transparan (PNG) agar hasil rapi. Ini menjadi default; saat mencetak PDF Anda tetap bisa memilih pakai/tidak atau menggantinya.</p>'
     +'<div class="actions-bar"><button class="btn btn-primary" id="saveCompany">'+svg(I.check,15)+'Simpan profil</button></div>'
   +'</div>';
 }
@@ -1171,7 +1193,7 @@ async function deliveryPDF(del){
     margin:{left:M,right:M} });
   y=doc.lastAutoTable.finalY;
   y=pdfNote(doc,y,'Catatan',del.catatan);
-  pdfSignature(doc,y,'Pengirim,',del.pengirim||S.company.penanggungJawab||'','Penerima,',del.penerima||del.customerNama||'');
+  await pdfSignature(doc,y,'Pengirim,',del.pengirim||S.company.penanggungJawab||'','Penerima,',del.penerima||del.customerNama||'');
   doc.save('SuratJalan-'+safeName(del.nomor)+'.pdf');
 }
 function deliveryXLS(del){
@@ -1478,12 +1500,73 @@ function pdfNote(doc,y,label,text){
   String(text).split('\n').forEach(line=>{ doc.splitTextToSize(line||' ',w).forEach(t=>{ y=ensureSpace(doc,y,6); doc.text(t,M,y); y+=4.4; }); });
   return y;
 }
-function pdfSignature(doc,y,lTitle,lName,rTitle,rName){
+/* ============ TANDA TANGAN & STEMPEL ============ */
+/* opsi cetak sementara (per-sesi cetak) */
+let SIGNOPT = null;
+
+/* Dialog memilih pakai TTD/stempel atau tidak sebelum PDF dibuat.
+   Mengembalikan Promise -> {use, ttd, stempel, nama} atau null jika batal. */
+function askSignOptions(defaultName){
+  return new Promise(resolve=>{
+    const c=S.company;
+    const dTtd=c.ttd||'', dCap=c.stempel||'', dName=(c.ttdNama||c.penanggungJawab||defaultName||'');
+    let ttd=dTtd, cap=dCap;
+    const wrap=document.createElement('div'); wrap.className='modal-back';
+    wrap.innerHTML=''
+      +'<div class="modal">'
+      +'<h3>Opsi tanda tangan</h3>'
+      +'<p class="muted" style="font-size:13px;margin-bottom:14px">Pilih apakah PDF disertai tanda tangan &amp; stempel. Gambar default diambil dari Pengaturan dan bisa diganti khusus untuk cetakan ini.</p>'
+      +'<label class="sw-row"><input type="checkbox" id="sgnUse" checked> <span>Sertakan tanda tangan &amp; stempel</span></label>'
+      +'<div id="sgnBody">'
+        +'<div class="field" style="margin-top:12px"><label>Nama penandatangan</label><input type="text" id="sgnNama" value="'+esc(dName)+'"></div>'
+        +'<div class="sgn-grid">'
+          +'<div><div class="sgn-cap">Tanda tangan</div><div class="sgn-prev" id="sgnTtdPrev">'+(ttd?'<img src="'+ttd+'">':'<span class="muted">belum ada</span>')+'</div>'
+            +'<label class="btn btn-sm">'+svg(I.up,12)+'Ganti<input type="file" id="sgnTtdFile" accept="image/*" hidden></label></div>'
+          +'<div><div class="sgn-cap">Stempel</div><div class="sgn-prev" id="sgnCapPrev">'+(cap?'<img src="'+cap+'">':'<span class="muted">belum ada</span>')+'</div>'
+            +'<label class="btn btn-sm">'+svg(I.up,12)+'Ganti<input type="file" id="sgnCapFile" accept="image/*" hidden></label></div>'
+        +'</div>'
+        +(!dTtd&&!dCap?'<p class="muted" style="font-size:12px;margin-top:10px">Tip: unggah TTD &amp; stempel di menu Pengaturan agar otomatis terpakai.</p>':'')
+      +'</div>'
+      +'<div class="modal-act">'
+        +'<button class="btn btn-ghost" id="sgnCancel">Batal</button>'
+        +'<button class="btn" id="sgnSkip">Tanpa TTD</button>'
+        +'<button class="btn btn-primary" id="sgnOk">'+svg(I.check,14)+'Cetak PDF</button>'
+      +'</div></div>';
+    document.body.appendChild(wrap);
+    const $=id=>wrap.querySelector(id);
+    const done=v=>{ wrap.remove(); resolve(v); };
+    const toggle=()=>{ $('#sgnBody').style.display=$('#sgnUse').checked?'':'none'; };
+    $('#sgnUse').addEventListener('change',toggle); toggle();
+    $('#sgnTtdFile').addEventListener('change',async e=>{ const f=e.target.files[0]; if(f){ try{ ttd=await compressImage(f,520,.9); $('#sgnTtdPrev').innerHTML='<img src="'+ttd+'">'; }catch(_){} } });
+    $('#sgnCapFile').addEventListener('change',async e=>{ const f=e.target.files[0]; if(f){ try{ cap=await compressImage(f,520,.9); $('#sgnCapPrev').innerHTML='<img src="'+cap+'">'; }catch(_){} } });
+    $('#sgnCancel').addEventListener('click',()=>done(null));
+    wrap.addEventListener('click',e=>{ if(e.target===wrap) done(null); });
+    $('#sgnSkip').addEventListener('click',()=>done({use:false}));
+    $('#sgnOk').addEventListener('click',()=>done({ use:$('#sgnUse').checked, ttd, stempel:cap, nama:$('#sgnNama').value.trim() }));
+  });
+}
+
+/* Tempel gambar TTD + stempel di atas area tanda tangan kiri.
+   dipanggil dari pdfSignature memakai SIGNOPT. lx = x kolom kiri, topY = garis judul. */
+async function stampSignature(doc, lx, topY){
+  if(!SIGNOPT || !SIGNOPT.use) return;
+  const ttd=SIGNOPT.ttd, cap=SIGNOPT.stempel;
+  try{
+    if(ttd){ const du=await asDataURL(ttd); const dim=await imgDims(du); const h=18, w=Math.min(46, dim.w*(h/dim.h));
+      doc.addImage(du, fmtType(du), lx, topY+3, w, h); }
+    if(cap){ const du=await asDataURL(cap); const dim=await imgDims(du); const h=22, w=dim.w*(h/dim.h);
+      doc.addImage(du, fmtType(du), lx+8, topY+1, w, h); } // stempel agak menimpa TTD, seperti aslinya
+  }catch(e){}
+}
+
+async function pdfSignature(doc,y,lTitle,lName,rTitle,rName){
   const M=14, pageW=doc.internal.pageSize.getWidth(); y=ensureSpace(doc,y,42); y+=10;
   const lx=M+8, rx=pageW-M-66;
   doc.setFont('helvetica','normal');doc.setFontSize(9.4);doc.setTextColor(55,55,55);
   doc.text(lTitle,lx,y); if(rTitle) doc.text(rTitle,rx,y);
-  const ny=y+26; doc.setFont('helvetica','bold');doc.setTextColor(20,20,20);
+  const ny=y+26;
+  await stampSignature(doc, lx, y);
+  doc.setFont('helvetica','bold');doc.setTextColor(20,20,20);
   doc.text('( '+(lName||'..............................')+' )',lx,ny);
   if(rTitle) doc.text('( '+(rName||'..............................')+' )',rx,ny);
   doc.setDrawColor(140);doc.setLineWidth(0.2); doc.line(lx,ny-2.5,lx+52,ny-2.5); if(rTitle) doc.line(rx,ny-2.5,rx+52,ny-2.5);
@@ -1521,7 +1604,7 @@ async function quotePDF(q){
   rows.push(['TOTAL PENAWARAN',rupiah(c.grand),true]);
   y=pdfTotals(doc,y,rows);
   y=pdfNote(doc,y,'Catatan / Syarat & Ketentuan',q.catatan);
-  pdfSignature(doc,y,'Hormat kami,',S.company.penanggungJawab||S.company.nama||'','','');
+  await pdfSignature(doc,y,'Hormat kami,',S.company.penanggungJawab||S.company.nama||'','','');
   doc.save('Penawaran-'+safeName(q.nomor)+'.pdf');
 }
 /* ---- PDF: Invoice ---- */
@@ -1544,7 +1627,7 @@ async function invoicePDF(inv){
   const bank=[S.company.bank&&('Bank: '+S.company.bank), S.company.rekening&&('No. Rekening: '+S.company.rekening), S.company.atasNama&&('Atas nama: '+S.company.atasNama)].filter(Boolean).join('\n');
   y=pdfNote(doc,y,'Pembayaran ditransfer ke:',bank||'(lengkapi data rekening di Pengaturan)');
   y=pdfNote(doc,y,'Catatan',inv.catatan);
-  pdfSignature(doc,y,'Hormat kami,',S.company.penanggungJawab||S.company.nama||'','','');
+  await pdfSignature(doc,y,'Hormat kami,',S.company.penanggungJawab||S.company.nama||'','','');
   doc.save('Invoice-'+safeName(inv.nomor)+'.pdf');
 }
 /* ---- PDF: Laporan Pengerjaan ---- */
@@ -1574,7 +1657,7 @@ async function workreportPDF(wr){
   y=pdfNote(doc,y,'Hasil Akhir',wr.hasil);
   y=await pdfPhotos(doc,y+2,'FOTO SEBELUM (BEFORE)',wr.before);
   y=await pdfPhotos(doc,y,'FOTO SESUDAH (AFTER)',wr.after);
-  pdfSignature(doc,y,'Teknisi,',wr.teknisi||'','Pelanggan,',wr.customerNama||'');
+  await pdfSignature(doc,y,'Teknisi,',wr.teknisi||'','Pelanggan,',wr.customerNama||'');
   doc.save('LaporanKerja-'+safeName(wr.nomor)+'.pdf');
 }
 /* ---- PDF: Berita Acara ---- */
@@ -1609,7 +1692,7 @@ async function handoverPDF(ba){
   if(ba.refDoc){ y+=1; doc.setFontSize(9);doc.setTextColor(90,90,90); doc.text('Referensi dokumen: '+ba.refDoc,M,y); y+=5; doc.setFontSize(9.6);doc.setTextColor(40,40,40); }
   y+=2;
   doc.splitTextToSize('Demikian Berita Acara ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.',w).forEach(t=>{y=ensureSpace(doc,y,6);doc.text(t,M,y);y+=5;});
-  pdfSignature(doc,y,'PIHAK PERTAMA',ba.p1Nama||ba.p1Perusahaan||'','PIHAK KEDUA',ba.p2Nama||ba.p2Perusahaan||'');
+  await pdfSignature(doc,y,'PIHAK PERTAMA',ba.p1Nama||ba.p1Perusahaan||'','PIHAK KEDUA',ba.p2Nama||ba.p2Perusahaan||'');
   doc.save('BeritaAcara-'+safeName(ba.nomor)+'.pdf');
 }
 /* ---- PDF: Laporan Keuangan ---- */
@@ -1935,7 +2018,7 @@ async function handleAction(action,id,el){
     case 'sj-save': await saveDelivery(); break;
     case 'sj-edit': { const d=S.deliveries.find(x=>x.id===id); if(d) openDelivery(d); break; }
     case 'sj-del': { if(confirm('Hapus surat jalan ini?')){ S.deliveries=S.deliveries.filter(x=>x.id!==id); await saveCol('deliveries'); render(); toast('Surat jalan dihapus'); } break; }
-    case 'sj-pdf': { const d=S.deliveries.find(x=>x.id===id); if(d) await deliveryPDF(d); break; }
+    case 'sj-pdf': { const d=S.deliveries.find(x=>x.id===id); if(d && await prepSign(d.pengirim)) await deliveryPDF(d); break; }
     case 'sj-xls': { const d=S.deliveries.find(x=>x.id===id); if(d) deliveryXLS(d); break; }
     case 'auth-login': await doLogin(); break;
     case 'auth-signup': await doSignup(); break;
@@ -1949,7 +2032,7 @@ async function handleAction(action,id,el){
     case 'quote-save': await saveQuotation(); break;
     case 'quote-edit': { const q=S.quotations.find(x=>x.id===id); if(q) openQuotation(q); break; }
     case 'quote-del': { if(confirm('Hapus penawaran ini?')){ S.quotations=S.quotations.filter(x=>x.id!==id); await saveCol('quotations'); render(); toast('Penawaran dihapus'); } break; }
-    case 'quote-pdf': { const q=S.quotations.find(x=>x.id===id); if(q) await quotePDF(q); break; }
+    case 'quote-pdf': { const q=S.quotations.find(x=>x.id===id); if(q && await prepSign()) await quotePDF(q); break; }
     case 'quote-xls': { const q=S.quotations.find(x=>x.id===id); if(q) quoteXLS(q); break; }
     case 'quote-toinv': { const q=S.quotations.find(x=>x.id===id); if(q){ S.view='invoice'; renderNav(); invoiceFromQuote(q); } break; }
     case 'quote-tobast': { const q=S.quotations.find(x=>x.id===id); if(q) bastFromQuote(q); break; }
@@ -1960,7 +2043,7 @@ async function handleAction(action,id,el){
     case 'inv-save': await saveInvoice(); break;
     case 'inv-edit': { const v=S.invoices.find(x=>x.id===id); if(v) openInvoice(v); break; }
     case 'inv-del': { if(confirm('Hapus invoice ini?')){ S.invoices=S.invoices.filter(x=>x.id!==id); await saveCol('invoices'); render(); toast('Invoice dihapus'); } break; }
-    case 'inv-pdf': { const v=S.invoices.find(x=>x.id===id); if(v) await invoicePDF(v); break; }
+    case 'inv-pdf': { const v=S.invoices.find(x=>x.id===id); if(v && await prepSign()) await invoicePDF(v); break; }
     case 'inv-xls': { const v=S.invoices.find(x=>x.id===id); if(v) invoiceXLS(v); break; }
     case 'inv-status': await cycleInvoiceStatus(id); break;
     case 'inv-income': await invoiceToIncome(id); break;
@@ -1968,13 +2051,13 @@ async function handleAction(action,id,el){
     case 'wr-save': await saveWorkreport(); break;
     case 'wr-edit': { const wr=await dbGet('ac:wr:'+id); if(wr) openWorkreport(wr); else toast('Data tidak ditemukan'); break; }
     case 'wr-del': { if(confirm('Hapus laporan ini?')){ await delWorkreport(id); render(); toast('Laporan dihapus'); } break; }
-    case 'wr-pdf': { toast('Menyiapkan PDF...'); const wr=await dbGet('ac:wr:'+id); if(wr) await workreportPDF(wr); else toast('Data tidak ditemukan'); break; }
+    case 'wr-pdf': { const wr=await dbGet('ac:wr:'+id); if(!wr){ toast('Data tidak ditemukan'); break; } if(await prepSign(wr.teknisi)){ toast('Menyiapkan PDF...'); await workreportPDF(wr); } break; }
     case 'wr-xls': { const wr=await dbGet('ac:wr:'+id); if(wr) workreportXLS(wr); else toast('Data tidak ditemukan'); break; }
     /* Berita acara */
     case 'ba-save': await saveHandover(); break;
     case 'ba-edit': { const b=S.handovers.find(x=>x.id===id); if(b) openHandover(b); break; }
     case 'ba-del': { if(confirm('Hapus berita acara ini?')){ S.handovers=S.handovers.filter(x=>x.id!==id); await saveCol('handovers'); render(); toast('Berita acara dihapus'); } break; }
-    case 'ba-pdf': { const b=S.handovers.find(x=>x.id===id); if(b) await handoverPDF(b); break; }
+    case 'ba-pdf': { const b=S.handovers.find(x=>x.id===id); if(b && await prepSign(b.p1Nama)) await handoverPDF(b); break; }
     case 'ba-xls': { const b=S.handovers.find(x=>x.id===id); if(b) handoverXLS(b); break; }
     /* Keuangan */
     case 'trx-save': await saveTransaction(); break;
@@ -1990,9 +2073,11 @@ async function doSaveCompany(){
   const g=id=>document.getElementById(id);
   Object.assign(S.company,{ nama:g('c_nama').value.trim(), alamat:g('c_alamat').value.trim(), telp:g('c_telp').value.trim(),
     email:g('c_email').value.trim(), npwp:g('c_npwp').value.trim(), penanggungJawab:g('c_pj').value.trim(),
-    bank:g('c_bank').value.trim(), rekening:g('c_rek').value.trim(), atasNama:g('c_an').value.trim() });
+    bank:g('c_bank').value.trim(), rekening:g('c_rek').value.trim(), atasNama:g('c_an').value.trim(), ttdNama:(g('c_ttdnama')?g('c_ttdnama').value.trim():(S.company.ttdNama||'')) });
   await saveCompany(); renderNav(); render(); toast('Profil perusahaan tersimpan');
 }
+
+async function prepSign(defaultName){ const o=await askSignOptions(defaultName); if(o===null) return false; SIGNOPT=o; return true; }
 
 /* ============ LISTENER GLOBAL ============ */
 document.addEventListener('click', async ev=>{
@@ -2000,6 +2085,8 @@ document.addEventListener('click', async ev=>{
   if(_mp && _mp.classList.contains('open') && !ev.target.closest('.menu-wrap')){ _mp.classList.remove('open'); }
   if(ev.target.closest('#saveCompany')){ ev.preventDefault(); await doSaveCompany(); return; }
   if(ev.target.closest('#rmLogo')){ ev.preventDefault(); S.company.logo=''; await saveCompany(); render(); toast('Logo dihapus'); return; }
+  if(ev.target.closest('#rmTtd')){ ev.preventDefault(); S.company.ttd=''; await saveCompany(); render(); toast('Tanda tangan dihapus'); return; }
+  if(ev.target.closest('#rmCap')){ ev.preventDefault(); S.company.stempel=''; await saveCompany(); render(); toast('Stempel dihapus'); return; }
   const navEl=ev.target.closest('[data-nav]');
   if(navEl){ ev.preventDefault(); if(_mp) _mp.classList.remove('open'); handleNav(navEl.getAttribute('data-nav')); return; }
   const actEl=ev.target.closest('[data-action]');
@@ -2024,6 +2111,8 @@ document.addEventListener('change', async ev=>{
   if(ev.target.id==='f_custpick'){ const c=custById(ev.target.value); if(c){ EDIT.customerId=c.id; const set=(i,v,emptyOnly)=>{const el=document.getElementById(i); if(el&&(!emptyOnly||!el.value)) el.value=v;}; set('f_cnama',c.perusahaan||c.nama||''); set('f_cpic',c.nama||''); set('f_calamat',c.alamat||''); set('f_lokasi',c.alamat||'',true); set('f_tujuan',c.alamat||'',true); } }
   if(ev.target.id==='f_custpick2'){ const c=custById(ev.target.value); if(c){ EDIT.customerId=c.id; const set=(i,v)=>{const el=document.getElementById(i); if(el) el.value=v;}; set('f_p2nama',c.nama||''); set('f_p2jab',c.jabatan||''); set('f_p2pe',c.perusahaan||''); set('f_p2al',c.alamat||''); } }
   if(ev.target.id==='c_logo'){ const f=ev.target.files&&ev.target.files[0]; if(f){ try{ S.company.logo=await compressImage(f,640,.82); render(); toast('Logo dimuat — klik Simpan profil'); }catch(e){ toast('Gagal memuat logo'); } } }
+  if(ev.target.id==='c_ttd'){ const f=ev.target.files&&ev.target.files[0]; if(f){ try{ S.company.ttd=await compressImage(f,520,.9); await saveCompany(); render(); toast('Tanda tangan tersimpan'); }catch(e){ toast('Gagal memuat gambar'); } } }
+  if(ev.target.id==='c_stempel'){ const f=ev.target.files&&ev.target.files[0]; if(f){ try{ S.company.stempel=await compressImage(f,520,.9); await saveCompany(); render(); toast('Stempel tersimpan'); }catch(e){ toast('Gagal memuat gambar'); } } }
 });
 
 /* ============ UNIT AC (editor baris) ============ */
